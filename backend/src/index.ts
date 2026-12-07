@@ -14,9 +14,14 @@ const env = getEnv();
 const rawJson = express.raw({ type: "application/json", limit: "1mb" });
 
 // it's important not to parse the webhook event data, it should be in raw format
-app.post("/webhooks/clerk", rawJson, async (req, res) => {
-  void clerkWebhookHandler(req, res);
-});
+app.post(
+  "/webhooks/clerk",
+  express.raw({
+    type: "application/json",
+    limit: "1mb",
+  }),
+  clerkWebhookHandler,
+);
 
 app.use(express.json());
 app.use(cors());
