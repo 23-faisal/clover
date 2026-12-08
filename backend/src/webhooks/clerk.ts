@@ -1,11 +1,10 @@
-import "dotenv/config";
 import type { Request, Response } from "express";
 import { getEnv } from "../lib/env";
 import { verifyWebhook } from "@clerk/backend/webhooks";
 import { db } from "../db";
-import { parseRole } from "../lib/roles";
 import { users } from "../db/schema";
 import { eq } from "drizzle-orm";
+import { upsertUserFromClerk } from "../lib/users";
 
 export async function clerkWebhookHandler(req: Request, res: Response) {
   const env = getEnv();
@@ -32,31 +31,7 @@ export async function clerkWebhookHandler(req: Request, res: Response) {
 
     // create or update a user
     if (evt.type === "user.created" || evt.type === "user.updated") {
-      const u = evt.data;
-
-      const email =
-        u.email_addresses?.find((e) => e.id === u.primary_email_address_id)
-          ?.email_address ?? u.email_addresses?.[0]?.email_address;
-
-      const displayName =
-        [u.first_name, u.last_name].filter(Boolean).join(" ") ||
-        u.username ||
-        null;
-
-      const role = parseRole(u.public_metadata?.role);
-
-      await db
-        .insert(users)
-        .values({
-          clerkUserId: u.id,
-          email,
-          displayName,
-          role,
-        })
-        .onConflictDoUpdate({
-          target: users.clerkUserId,
-          set: { email, displayName, role, updatedAt: new Date() },
-        });
+      await upsertUserFromClerk(evt.data);
     }
 
     // delete a user

@@ -1,17 +1,16 @@
 import express from "express";
 import "dotenv/config";
 import cors from "cors";
-import { clerkMiddleware } from "@clerk/express";
+import { clerkClient, clerkMiddleware, getAuth } from "@clerk/express";
 import { clerkWebhookHandler } from "./webhooks/clerk";
 import { getEnv } from "./lib/env";
+import { upsertUserFromClerk } from "./lib/users";
 
 import path from "node:path";
 import fs from "node:fs";
 
 const app = express();
 const env = getEnv();
-
-const rawJson = express.raw({ type: "application/json", limit: "1mb" });
 
 // it's important not to parse the webhook event data, it should be in raw format
 app.post(
@@ -26,6 +25,29 @@ app.post(
 app.use(express.json());
 app.use(cors());
 app.use(clerkMiddleware());
+
+/**
+ * Fallback sync for local development (Clerk webhooks cannot reach localhost
+ * without a tunnel) and for clients that just signed in. The webhook remains
+ * the source of truth in production; this is idempotent because of the upsert.
+ */
+app.post("/api/auth/sync", async (req, res) => {
+  const { userId } = getAuth(req);
+
+  if (!userId) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  try {
+    const user = await clerkClient.users.getUser(userId);
+    await upsertUserFromClerk(user);
+    res.json({ ok: true });
+  } catch (error) {
+    console.error("User sync error", error);
+    res.status(500).json({ error: "Failed to sync user" });
+  }
+});
 
 const PORT = env.PORT || 3001;
 

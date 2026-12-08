@@ -19,11 +19,13 @@ export type CheckoutSessionLine = {
 
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
-  clerkUserId: text("clerk_user_id").notNull(),
+  // unique() is required: the Clerk webhook upserts with
+  // onConflictDoUpdate({ target: users.clerkUserId }).
+  clerkUserId: text("clerk_user_id").notNull().unique(),
   email: text("email").notNull().default(""),
   displayName: text("display_name"),
   role: text("role").$type<UserRole>().notNull().default("customer"),
-  cratedAt: timestamp("created_at", { withTimezone: true })
+  createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -67,7 +69,7 @@ export const orders = pgTable("orders", {
   userId: uuid("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  status: text("text").$type<OrderStatus>().notNull().default("pending"),
+  status: text("status").$type<OrderStatus>().notNull().default("pending"),
   polarCheckoutId: text("polar_checkout_id"),
   totalCents: integer("total_cents").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -79,7 +81,7 @@ export const orders = pgTable("orders", {
 });
 
 export const orderItems = pgTable("order_items", {
-  id: uuid("id").unique().notNull().primaryKey(),
+  id: uuid("id").defaultRandom().primaryKey(),
   orderId: uuid("order_id")
     .notNull()
     .references(() => orders.id, { onDelete: "cascade" }),
