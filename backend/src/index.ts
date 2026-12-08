@@ -5,6 +5,7 @@ import { clerkClient, clerkMiddleware, getAuth } from "@clerk/express";
 import { clerkWebhookHandler } from "./webhooks/clerk";
 import { getEnv } from "./lib/env";
 import { upsertUserFromClerk } from "./lib/users";
+import job from "./lib/cron";
 
 import path from "node:path";
 import fs from "node:fs";
@@ -25,6 +26,10 @@ app.post(
 app.use(express.json());
 app.use(cors());
 app.use(clerkMiddleware());
+
+app.get("/health", (_req, res) => {
+  res.json({ ok: true });
+});
 
 /**
  * Fallback sync for local development (Clerk webhooks cannot reach localhost
@@ -72,4 +77,7 @@ if (fs.existsSync(publicDir)) {
 
 app.listen(PORT, () => {
   console.log(`App is listening to port: ${PORT}`);
+  if (env.NODE_ENV === "production") {
+    job.start();
+  }
 });
